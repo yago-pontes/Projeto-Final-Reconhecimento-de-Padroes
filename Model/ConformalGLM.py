@@ -1,6 +1,6 @@
 from GLM import GLMBase
 import numpy as np
-
+from sklearn.model_selection import train_test_split
 class ConformalGLM(GLMBase):
     """
     Class do GLM com predição conforme. Utiliza a técnica de _split conformal_ para geração dos intervalos na calibração. Gera intervalos simétricos centrados na previsão f(x).
@@ -28,11 +28,80 @@ class ConformalGLM(GLMBase):
     Métodos:
     ---
 
+    train_calibration_test_split(X: np.ndarray, y:np.ndarray, test_size: float = 0.2, calibration_size: float = 0.2, random_state: int | None = None, stratify=None)->tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]  
+    Devolve os conjuntos de treino, calibração e teste a partir dos dados originais.
+
     fit(X: np.ndarray, y:np.ndarray)->None
     
     predict(X: np.ndarray)->np.ndarray
 
     """
+    @staticmethod
+    def train_calibration_test_split(X, y, test_size: float = 0.2, calibration_size: float = 0.2, random_state: int | None = None, stratify=None, ):
+        """
+        Divide os dados em treino, calibração e teste.
+
+        Parâmetros
+        ----------
+        X : array-like
+            Variáveis explicativas.
+        y : array-like
+            Variável resposta.
+        test_size : float, default=0.2
+            Fração dos dados reservada para teste.
+        calibration_size : float, default=0.2
+            Fração dos dados reservada para calibração.
+        random_state : int or None, default=None
+            Semente para reprodutibilidade.
+        stratify : array-like or None, default=None
+            Rótulos usados para preservar proporções entre os conjuntos.
+            Útil, por exemplo, em classificação com classes desbalanceadas.
+
+        Retorno
+        -------
+        X_train, X_cal, X_test, y_train, y_cal, y_test
+            Conjuntos de treino, calibração e teste.
+        """
+        if not 0 < test_size < 1:
+            raise ValueError("test_size deve estar entre 0 e 1.")
+
+        if not 0 < calibration_size < 1:
+            raise ValueError("calibration_size deve estar entre 0 e 1.")
+
+        if test_size + calibration_size >= 1:
+            raise ValueError(
+                "A soma de test_size e calibration_size deve ser menor que 1."
+            )
+
+        X_train_cal, X_test, y_train_cal, y_test = train_test_split(
+            X,
+            y,
+            test_size=test_size,
+            random_state=random_state,
+            stratify=stratify,
+        )
+
+        stratify_train_cal = None
+        if stratify is not None:
+            _, stratify_train_cal = train_test_split(
+                stratify,
+                test_size=test_size,
+                random_state=random_state,
+                stratify=stratify,
+            )
+
+        cal_fraction_remaining = calibration_size / (1 - test_size)
+
+        X_train, X_cal, y_train, y_cal = train_test_split(
+            X_train_cal,
+            y_train_cal,
+            test_size=cal_fraction_remaining,
+            random_state=random_state,
+            stratify=stratify_train_cal,
+        )
+
+        return X_train, X_cal, X_test, y_train, y_cal, y_test
+    
     def __init__(self, dist: str | None = None, fit_intercept: bool = True, alpha: float = 0.1, verbose: bool = False, max_iter: int = 200, tol: float = 1e-10)->None:
         super().__init__(dist=dist, fit_intercept=fit_intercept, verbose=verbose, max_iter=max_iter, tol=tol)
         if alpha >1 or alpha <0:
