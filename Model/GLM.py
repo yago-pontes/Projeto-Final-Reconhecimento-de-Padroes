@@ -1,9 +1,17 @@
 import numpy as np
 from Utils.LinkFunctions import *
 from Utils.Adhesion import *
-class MLGBase:
+class GLMBase:
     """
-    Classe do GLM base sem predição conforme.
+    Classe do GLM base sem predição conforme. Utiliza uma heurística para escolher a distribuição da resposta automaticamente. Também contém detalhes do teste de aderência da distribuição escolhida no atributo self.aderencia.
+
+    Atributos:
+    ---
+    aderencia: dict: dicionário com o valor da estatística utilizada no teste de p-valor observado.
+    
+    carleman: bool: status da condição de carleman.
+    
+    ligacao: função: A função de ligação escolhida, podendo assumir a identidade, inversa, logit e logarítmica.
 
     Parâmetros:
     ---
@@ -11,7 +19,7 @@ class MLGBase:
     verbose: bool : Verbosidade do modelo
     max_iter: int : número máximo de iterações do modelo
     tol: float : Tolerância para a mudança de valor na função de perda escolhida
-    dist: str : Distribuição da variável resposta, distribuições possíveis->
+    dist: str : Distribuição da variável resposta, distribuições possíveis ->
     
     "norm": distribuição normal
 
@@ -19,16 +27,16 @@ class MLGBase:
 
     "poiss": distribuição poisson
 
-    "bin": distribuição binomial
-
     "gamma": distribuição gamma
 
     Métodos:
     ---
     
     fit(X: np.ndarray, y:np.ndarray)->None
+    
     predict(X: np.ndarray)->np.ndarray
     
+    predict_proba(X: np.ndarray)->np.ndarray
     """
 
     def __init__(self, dist: str | None = None, fit_intercept: bool = True, verbose: bool = False, max_iter: int = 200, tol: float = 1e-10):
@@ -79,6 +87,9 @@ class MLGBase:
         return test.Adhesion(y)
     
     def fit(self, X: np.ndarray, y:np.ndarray)->None:
+        """
+        Método de treino. Seleciona a distribuição da resposta automaticamente caso não seja passada no construtor.
+        """
         if not self.dist:
             self.__IdentificaDist(y)
         if self.fit_intercept:
@@ -116,21 +127,30 @@ class MLGBase:
         if self.verbose:
             print(f"Modelo parou na iteração {i} com Deviance {current:.4f}")
     
-    def predict(self, X: np.ndarray)->np.ndarray:
+    def predict(self, X: np.ndarray, thresold: float = 0.5)->np.ndarray:
+        """
+        Método de previsão. Devolve um array de previsões.
+        """
         if self.beta is None or self.ligacao is None:
             raise Exception("Você não treinou o modelo!")
         if self.fit_intercept:
             X = np.c_[np.ones(X.shape[0]), X]
-        eta = X @ self.beta
-        saida = self.ligacao.Inverse(eta) 
         if self.dist == "ber":
-            return self.__predict_class(saida, 0.5)
-        else:
-            return saida
-
-    def __predict_class(self, y: np.ndarray, thresold: float)->np.ndarray:
-        y_pred_class = (y >= thresold).astype(int)
-        return y_pred_class
+            return (self.predict_proba(X) >= thresold).astype(int)
+        eta = X @ self.beta
+        return self.ligacao.Inverse(eta)
+    
+    def predict_proba(self, X:np.ndarray)->np.ndarray:
+        """
+        Método de previsão de probabilidades. Só pode ser usando quando a distribuição escolhida é bernoulli.
+        """
+        if self.dist != "ber":
+            raise Exception("Método só pode ser usado para distribuição bernoulli! ")
+        if self.beta is None or self.ligacao is None:
+            raise Exception("Você não treinou o modelo!")
+        eta = X @ self.beta
+        probs = self.ligacao.Inverse(eta)
+        return probs
     
     def __mu_inicial(self, y: np.ndarray, dist: str) -> np.ndarray:
         if dist == "poiss":
