@@ -27,10 +27,28 @@ class LinkFunction(ABC):
     def Deviance(self, y_pred: np.ndarray, y_true: np.ndarray)->np.ndarray:
         pass
     @staticmethod
-    def IterativelyReweightedLeastSquares(X: np.ndarray, W: np.ndarray, z: np.ndarray)->np.ndarray:
-        XtW = X.T @ W
-        return np.linalg.solve(XtW @ X, XtW @ z)
+    def IterativelyReweightedLeastSquares(X: np.ndarray, W: np.ndarray, z: np.ndarray, intercept: bool)->np.ndarray:
+        """
+        Método dos mínimos quadrados ponderados iterativos utilizado na atualização dos parâmetros do MLG.
+        """
+        XtW = X.T * W
+        A = XtW @ X
+        b = XtW @ z
+        diagonal_A = np.diag(A)
+        if intercept and A.shape[0] > 1:
+            scale = np.mean(diagonal_A[1:])
+        else:
+            scale = np.mean(diagonal_A)
 
+        if not np.isfinite(scale) or scale <= 0.0:
+            scale = 1.0
+
+        lam = (1e-8) * scale
+        reg = np.full(A.shape[0], lam, dtype=float)
+        if intercept and A.shape[0] > 0:
+            reg[0] = 0.0  # evita encolher o intercepto
+        return np.linalg.lstsq(A, b)[0]
+        
 class Logit(LinkFunction):
     def __init__(self, dist: str) -> None:
         super().__init__(dist)
@@ -46,7 +64,7 @@ class Logit(LinkFunction):
         """
         Inversa da função de ligação da binomial/bernoulli, ligação logit inversa.
         """
-        eta = np.clip(eta, -20, 20)
+        eta = np.clip(eta, -30, 30)
         return 1/(1+np.exp(-eta))
     @override
     def Derivative(self, mu: np.ndarray)->np.ndarray:
@@ -156,7 +174,7 @@ class Identity(LinkFunction):
         y_pred: array de previsões do modelo.
         y_true: array de valores reais.
         Returns:
-            O erro quadrático médio (float).
+            O erro quadrático (float).
         """
         return np.sum((y_pred - y_true) ** 2)
 
@@ -175,7 +193,7 @@ class Log(LinkFunction):
         """
         Inversa da função de ligação da Poisson, ligação logarítmica inversa.
         """
-        eta = np.clip(eta, -20, 20)
+        eta = np.clip(eta, -35, 20)
         return np.exp(eta)
     @override
     def Derivative(self, mu: np.ndarray)->np.ndarray:
