@@ -1,6 +1,6 @@
 import numpy as np
 from Utils.LinkFunctions import *
-from Utils.Aderencia import *
+from Utils.Adhesion import *
 class MLGBase:
     """
     Classe do GLM base sem predição conforme.
@@ -78,7 +78,7 @@ class MLGBase:
     def __Aderencia(self, y:np.ndarray, test: AdhesionTest)->dict:
         return test.Adhesion(y)
     
-    def fit(self, X: np.ndarray, y:np.ndarray)->"MLGBase":
+    def fit(self, X: np.ndarray, y:np.ndarray)->None:
         if not self.dist:
             self.__IdentificaDist(y)
         if self.fit_intercept:
@@ -96,27 +96,25 @@ class MLGBase:
             raise ValueError("Distribuição desconhecida")
         eta = self.ligacao.Link(self.__mu_inicial(y, self.dist))
         self.beta = np.linalg.lstsq(X, eta, rcond=None)[0]
-        return self.__fit(X, y, self.ligacao)
+        self.__fit(X, y, self.ligacao)
     
-    def __fit(self, X:np.ndarray, y: np.ndarray, ligacao: LinkFunction)->"MLGBase":
+    def __fit(self, X:np.ndarray, y: np.ndarray, ligacao: LinkFunction)->None:
         for i in range(self.max_iter):
             eta = X @ self.beta
             mu = ligacao.Inverse(eta)
-            w = 1/(ligacao.Variance(mu)*(ligacao.Derivative(mu)**2)) #trocar
-            W = np.diag(w)
+            W = 1/(ligacao.Variance(mu)*(ligacao.Derivative(mu)**2))
             z = eta + (y-mu)*ligacao.Derivative(mu)
-            self.beta = LinkFunction.IterativelyReweightedLeastSquares(X,W,z)
+            self.beta = LinkFunction.IterativelyReweightedLeastSquares(X,W,z,self.fit_intercept)
             previous = ligacao.Deviance(mu, y)
             nmu = ligacao.Inverse(X @ self.beta)
             current = ligacao.Deviance(nmu, y)
             if np.abs(previous - current) < self.tol:
                 if self.verbose:
                     print(f"Modelo convergiu na iteração {i} com Deviance {current:.4f}")
-                return self
+                return 
             previous = current
         if self.verbose:
-            print(f"Modelo convergiu na iteração {i} com Deviance {current:.4f}")
-        return self
+            print(f"Modelo parou na iteração {i} com Deviance {current:.4f}")
     
     def predict(self, X: np.ndarray)->np.ndarray:
         if self.beta is None or self.ligacao is None:
@@ -124,8 +122,16 @@ class MLGBase:
         if self.fit_intercept:
             X = np.c_[np.ones(X.shape[0]), X]
         eta = X @ self.beta
-        return self.ligacao.Inverse(eta)
+        saida = self.ligacao.Inverse(eta) 
+        if self.dist == "ber":
+            return self.__predict_class(saida, 0.5)
+        else:
+            return saida
 
+    def __predict_class(self, y: np.ndarray, thresold: float)->np.ndarray:
+        y_pred_class = (y >= thresold).astype(int)
+        return y_pred_class
+    
     def __mu_inicial(self, y: np.ndarray, dist: str) -> np.ndarray:
         if dist == "poiss":
             return y + 0.1
