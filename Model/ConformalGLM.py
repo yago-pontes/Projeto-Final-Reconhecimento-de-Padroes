@@ -37,7 +37,7 @@ class ConformalGLM(GLMBase):
 
     """
     @staticmethod
-    def train_calibration_test_split(X, y, test_size: float = 0.2, calibration_size: float = 0.2, random_state: int | None = None, stratify=None, ):
+    def train_calibration_test_split(X, y, test_size: float = 0.2, calibration_size: float = 0.2, random_state: int | None = None, stratify=None):
         """
         Divide os dados em treino, calibração e teste.
 
@@ -83,7 +83,7 @@ class ConformalGLM(GLMBase):
 
         stratify_train_cal = None
         if stratify is not None:
-            _, stratify_train_cal = train_test_split(
+            stratify_train_cal, _ = train_test_split(
                 stratify,
                 test_size=test_size,
                 random_state=random_state,
@@ -102,8 +102,8 @@ class ConformalGLM(GLMBase):
 
         return X_train, X_cal, X_test, y_train, y_cal, y_test
     
-    def __init__(self, dist: str | None = None, fit_intercept: bool = True, alpha: float = 0.1, verbose: bool = False, max_iter: int = 200, tol: float = 1e-10)->None:
-        super().__init__(dist=dist, fit_intercept=fit_intercept, verbose=verbose, max_iter=max_iter, tol=tol)
+    def __init__(self, dist: str | None = None, fit_intercept: bool = True, alpha: float = 0.1, verbose: bool = False, max_iter: int = 200, tol: float = 1e-10, num_ensaios: int = 30, random_state: int = 0)->None:
+        super().__init__(dist=dist, fit_intercept=fit_intercept, verbose=verbose, max_iter=max_iter, tol=tol, num_ensaios=num_ensaios, random_state=random_state)
         if alpha >1 or alpha <0:
             raise ValueError("O valor de alfa deve estar em [0,1]! ")
         self.alpha = alpha
@@ -123,7 +123,10 @@ class ConformalGLM(GLMBase):
         if self.dist == "ber":
             self.cal_scores = self.__ClaScore(X, y)
         else:
-            self.cal_scores = self.__RegScore(X, y)
+            if self.dist == "poiss" or self.dist == "gamma":
+                self.cal_scores = self.__RegScore(X, y, True)
+            else:
+                self.cal_scores = self.__RegScore(X, y, False)
         
         n = len(self.cal_scores)
         if self.alpha == 1.0:
@@ -163,9 +166,12 @@ class ConformalGLM(GLMBase):
             sets.append(tuple(classes))
         return tuple(sets)
     
-    def __RegScore(self, X, y)->np.ndarray:
+    def __RegScore(self, X, y, normalizado: bool)->np.ndarray:
         y_pred = super().predict(X)
-        return np.abs(y_pred - y)
+        if normalizado:
+            return np.abs(y_pred - y)/np.sqrt(self.ligacao.Variance(y_pred))
+        else:
+            return np.abs(y_pred - y)
     
     def __ClaScore(self, X, y)->np.ndarray:
         y_pred = super().predict_proba(X)

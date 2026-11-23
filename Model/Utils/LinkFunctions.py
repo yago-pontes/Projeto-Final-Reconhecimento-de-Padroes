@@ -46,8 +46,12 @@ class LinkFunction(ABC):
         lam = (1e-8) * scale
         reg = np.full(A.shape[0], lam, dtype=float)
         if intercept and A.shape[0] > 0:
-            reg[0] = 0.0  # evita encolher o intercepto
-        return np.linalg.lstsq(A, b)[0]
+            reg[0] = 0.0  
+
+        A_reg = A
+        A_reg[np.diag_indices_from(A_reg)] += reg
+        
+        return np.linalg.lstsq(A_reg, b)[0]
         
 class Logit(LinkFunction):
     def __init__(self, dist: str) -> None:
@@ -148,6 +152,52 @@ class Inverse(LinkFunction):
         Deviance = 2 * np.sum( -np.log(y_true / y_pred) + (y_true - y_pred) / y_pred)
 
         return Deviance
+
+class InverseLog(LinkFunction):
+    def __init__(self, dist: str) -> None:
+        super().__init__(dist)
+
+    @override
+    def Link(self, mu: np.ndarray) -> np.ndarray:
+        """
+        Função de ligação Log Gamma. 
+        """
+        mu = np.clip(mu, 1e-10, None)
+        return np.log(mu)
+
+    @override
+    def Inverse(self, eta: np.ndarray) -> np.ndarray:
+        """
+        Função de ligação inversa da Log Gamma.
+        """
+        eta = np.clip(eta, -35, 20)
+        return np.exp(eta)
+
+    @override
+    def Derivative(self, mu: np.ndarray) -> np.ndarray:
+        """
+        Derivada da função de ligação da Log Gamma
+        """
+        mu = np.clip(mu, 1e-10, None)
+        return 1 / mu
+
+    @override
+    def Variance(self, mu: np.ndarray) -> np.ndarray:
+        """
+        Variância da função de ligação da Log Gamma.
+        """
+        mu = np.clip(mu, 1e-10, None)
+        return mu ** 2
+
+    @override
+    def Deviance(self, y_pred: np.ndarray, y_true: np.ndarray) -> np.floating:
+        """
+        Deviance da função de ligação Log Gamma.
+        """
+        if np.any(y_true <= 0):
+            raise ValueError("A distribuição gamma não admite valores menores ou iguais a 0.")
+        y_pred = np.clip(y_pred, 1e-15, None)
+        return 2 * np.sum(-np.log(y_true / y_pred) + (y_true - y_pred) / y_pred)
 
 class Identity(LinkFunction):
     def __init__(self, dist: str) -> None:

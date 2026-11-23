@@ -92,7 +92,7 @@ class AdhesionTest(ABC):
 
 class Binom(AdhesionTest):
     @override
-    def Adhesion(self, y: np.ndarray, n: int)->dict:
+    def Adhesion(self, y: np.ndarray, n: int=1)->dict:
         """
         Verifica a aderência da variável resposta a uma distribuição binomial para o parâmetro p.
         Supõe a condição de carleman satisfeita e número de ensaios n conhecido.
