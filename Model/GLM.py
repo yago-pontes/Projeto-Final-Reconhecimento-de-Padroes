@@ -3,7 +3,8 @@ from Utils.LinkFunctions import *
 from Utils.Adhesion import *
 class GLMBase:
     """
-    Classe do GLM base sem predição conforme. Utiliza uma heurística para escolher a distribuição da resposta automaticamente. Também contém detalhes do teste de aderência da distribuição escolhida no atributo self.aderencia.
+    Classe do GLM base sem predição conforme. Utiliza uma heurística para escolher a distribuição da resposta automaticamente.
+    Também contém detalhes do teste de aderência da distribuição escolhida no atributo self.aderencia.
 
     Atributos:
     ---
@@ -41,7 +42,8 @@ class GLMBase:
     predict_proba(X: np.ndarray)->np.ndarray
     """
 
-    def __init__(self, dist: str | None = None, fit_intercept: bool = True, verbose: bool = False, max_iter: int = 200, tol: float = 1e-10, num_ensaios: int = 30, random_state: int = 0):
+    def __init__(self, dist: str | None = None, fit_intercept: bool = True, verbose: bool = False, 
+                 max_iter: int = 200, tol: float = 1e-10, num_ensaios: int = 30, random_state: int = 0, L2: bool = False):
         self.fit_intercept = fit_intercept
         self.verbose = verbose
         self.max_iter = max_iter
@@ -49,6 +51,7 @@ class GLMBase:
         self.dist = None if dist == None else dist
         self.ligacao = None
         self.num_ensaios = num_ensaios
+        self.L2 = L2
         np.random.seed(random_state)
     def __IdentificaDist(self, y: np.ndarray)->None:
         if not AdhesionTest.CarlemanCriteria(y):
@@ -120,11 +123,11 @@ class GLMBase:
             mu = ligacao.Inverse(eta)
             W = 1/(ligacao.Variance(mu)*(ligacao.Derivative(mu)**2))
             z = eta + (y-mu)*ligacao.Derivative(mu)
-            self.beta = LinkFunction.IterativelyReweightedLeastSquares(X,W,z,self.fit_intercept)
+            self.beta = LinkFunction.IterativelyReweightedLeastSquares(X,W,z,self.fit_intercept, self.L2)
             previous = ligacao.Deviance(mu, y)
             nmu = ligacao.Inverse(X @ self.beta)
             current = ligacao.Deviance(nmu, y)
-            if np.abs(previous - current) < self.tol:
+            if np.abs(previous - current) <= self.tol*(np.abs(previous) + 1.0):
                 if self.verbose:
                     print(f"Modelo convergiu na iteração {i} com Deviance {current:.4f}")
                 return 
