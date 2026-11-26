@@ -27,31 +27,33 @@ class LinkFunction(ABC):
     def Deviance(self, y_pred: np.ndarray, y_true: np.ndarray)->np.ndarray:
         pass
     @staticmethod
-    def IterativelyReweightedLeastSquares(X: np.ndarray, W: np.ndarray, z: np.ndarray, intercept: bool)->np.ndarray:
+    def IterativelyReweightedLeastSquares(X: np.ndarray, W: np.ndarray, z: np.ndarray, intercept: bool, L2: bool)->np.ndarray:
         """
-        Método dos mínimos quadrados ponderados iterativos utilizado na atualização dos parâmetros do MLG.
+        Método dos mínimos quadrados ponderados iterativos utilizado na atualização dos parâmetros do MLG. 
         """
         XtW = X.T * W
         A = XtW @ X
         b = XtW @ z
-        diagonal_A = np.diag(A)
-        if intercept and A.shape[0] > 1:
-            scale = np.mean(diagonal_A[1:])
-        else:
-            scale = np.mean(diagonal_A)
+        if L2:
+            diagonal_A = np.diag(A)
+            if intercept and A.shape[0] > 1:
+                scale = np.mean(diagonal_A[1:])
+            else:
+                scale = np.mean(diagonal_A)
 
-        if not np.isfinite(scale) or scale <= 0.0:
-            scale = 1.0
+            if not np.isfinite(scale) or scale <= 0.0:
+                scale = 1.0
 
-        lam = (1e-8) * scale
-        reg = np.full(A.shape[0], lam, dtype=float)
-        if intercept and A.shape[0] > 0:
-            reg[0] = 0.0  
+            lam = (1e-8) * scale
+            reg = np.full(A.shape[0], lam, dtype=float)
+            if intercept and A.shape[0] > 0:
+                reg[0] = 0.0  
 
-        A_reg = A
-        A_reg[np.diag_indices_from(A_reg)] += reg
-        
-        return np.linalg.lstsq(A_reg, b)[0]
+            A_reg = A
+            A_reg[np.diag_indices_from(A_reg)] += reg
+            A = A_reg
+            
+        return np.linalg.lstsq(A, b)[0]
         
 class Logit(LinkFunction):
     def __init__(self, dist: str) -> None:
