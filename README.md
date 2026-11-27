@@ -70,7 +70,7 @@ Contém os módulos do modelo. `GLM.py` e `ConformalGLM.py` ficam na raiz da pas
 
 ### `Utils/LinkFunctions.py`
 
-Classe abstrata `LinkFunction` com os métodos `Link`, `Inverse`, `Derivative`, `Variance` e `Deviance`, além do método estático `IterativelyReweightedLeastSquares`, que resolve as equações normais ponderadas e aceita regularização L2 leve (não aplicada ao intercepto).
+Classe abstrata `LinkFunction` com os métodos `Link`, `Inverse`, `Derivative`, `Variance` e `Deviance`, além do método estático `IterativelyReweightedLeastSquares`, que resolve as equações normais ponderadas e aceita regularização L2.
 
 | Classe | Ligação $g(\mu)$ | Variância $V(\mu)$ | Uso |
 |:---|:---|:---|:---|
@@ -78,11 +78,11 @@ Classe abstrata `LinkFunction` com os métodos `Link`, `Inverse`, `Derivative`, 
 | `Inverse` | $1/\mu$ | $\mu^2$ | `gamma` |
 | `InverseLog` | $\ln \mu$ | $\mu^2$ | `gammaLog` (apenas manual) |
 | `Log` | $\ln \mu$ | $\mu$ | `poiss` |
-| `Logit` | $\ln\!\big(\mu/(1-\mu)\big)$ | $\mu(1-\mu)$ | `ber` (e `bin`, ver limitações) |
+| `Logit` | $\ln\!\big(\mu/(1-\mu)\big)$ | $\mu(1-\mu)$ | `ber` |
 
 ### `GLM.py` — `GLMBase`
 
-Ajusta um GLM por IRLS. Quando `dist` não é informado, a distribuição é escolhida por `AdhesionTest.ChooseDist`. O teste de aderência é feito sobre a amostra completa quando $n \le 100$; para $n > 100$, são feitos `num_ensaios` testes em subamostras de tamanho 100 e os resultados são médios.
+Ajusta um GLM por IRLS. Quando `dist` não é informado, a distribuição é escolhida por `AdhesionTest.ChooseDist`. O teste de aderência é feito sobre a amostra completa quando $n \le 100$; para $n > 100$, são feitos `num_ensaios` testes em subamostras de tamanho 100 e então é feita a média dos resultados.
 
 | Método | Descrição |
 |:---|:---|
@@ -108,7 +108,7 @@ Acrescenta calibração conforme ao GLM.
 
 **Quantil conforme:** com $n = |\mathcal{D}_{\text{cal}}|$, $k = \lceil (n+1)(1-\alpha) \rceil$ e $\hat q$ é o $k$-ésimo menor escore (com $k$ limitado a $n$). Para $\alpha = 1$, $\hat q = 0$ e o modelo degenera para o GLM tradicional.
 
-**Intervalos:** para regressão, $\hat C(x) = [\hat y - \hat q,\ \hat y + \hat q]$. Para `poiss` e `gamma`, o limite inferior é truncado em zero.
+**Intervalos:** para regressão, $\hat C(x) = [\hat y \pm \hat q \sqrt{V(\hat y)}]$. Para `poiss`, `gamma` e `gammaLog`, o limite inferior é truncado em zero.
 
 **Conjuntos de predição (classificação):** a classe $c$ entra no conjunto se seu escore for menor ou igual a $\hat q$.
 
@@ -116,7 +116,7 @@ Acrescenta calibração conforme ao GLM.
 
 ## Instalação
 
-Requer **Python 3.12 ou superior** (o código usa `typing.override` e f-strings com aspas aninhadas).
+Requer **Python 3.12 ou superior**
 
 ```bash
 # Crie e ative um ambiente virtual
@@ -128,7 +128,7 @@ source .venv/bin/activate        # Linux/macOS
 pip install numpy scipy scikit-learn
 ```
 
-Versão mínima recomendada do SciPy: **1.10**, por causa de `goodness_of_fit`.
+Versão mínima recomendada do SciPy: **1.10**.
 
 ---
 
@@ -165,15 +165,13 @@ Assume-se $y_i \sim \mathcal{F}(\mu_i)$ pertencente à família exponencial, com
 
 ### Predição Conforme (Split)
 
-Dado $1-\alpha$, o conjunto de treino é separado em $\mathcal{D}_{\text{train}}$ (ajuste do modelo) e $\mathcal{D}_{\text{cal}}$ (calibração). Sob a hipótese de intercambiabilidade, a cobertura marginal satisfaz
+Dado $1-\alpha$, o conjunto de treino é separado em $\mathcal{D} \_ {\text{train}}$ (ajuste do modelo) e $\mathcal{D} \_ {\text{cal}}$ (calibração). Sob a hipótese de intercambiabilidade, a cobertura marginal satisfaz
 
 $$\mathbb{P}\big(y_{\text{new}} \in \hat C(x_{\text{new}})\big) \geq 1-\alpha.$$
 
 ---
 
 ## Métricas de Avaliação
-
-As métricas abaixo são definidas na proposta do projeto, mas **ainda não estão implementadas** nos módulos atuais. O PICP pode ser calculado diretamente, como no exemplo de uso.
 
 | Sigla | Nome | Descrição |
 |:---:|:---|:---|
@@ -184,27 +182,14 @@ As métricas abaixo são definidas na proposta do projeto, mas **ainda não est�
 
 ---
 
-## Limitações Conhecidas
-
-1. **Distribuição `bin` sem suporte completo.** `ChooseDist` pode retornar `"bin"`, mas `GLMBase.__IdentificaDist` não associa nenhum teste a essa opção, o que gera erro (`NameError`). Além disso, `ConformalGLM` só trata `"ber"` como classificação.
-2. **Intervalos de `poiss` e `gamma` inconsistentes com o escore.** Os escores são normalizados por $\sqrt{V(\hat y)}$, mas o intervalo é $\hat y \pm \hat q$, sem multiplicar por $\sqrt{V(\hat y)}$. A forma consistente seria $\hat y \pm \hat q\sqrt{V(\hat y)}$.
-3. **`gammaLog` nunca é escolhida automaticamente** e não possui teste de aderência próprio.
-4. **Critério de Carleman heurístico.** `CarlemanCriteria` não verifica a condição formal; serve apenas como indicação e apenas emite aviso no console.
-5. **Seed global.** `GLMBase.__init__` chama `np.random.seed(random_state)`, o que afeta o estado aleatório de todo o processo.
-6. **Testes para $n > 100$.** A média dos p-valores de subamostras de tamanho 100 não tem interpretação de teste formal.
-7. **Previsão antes do ajuste.** `predict` não inicializa `beta` no construtor; chamá-lo antes de `fit` gera `AttributeError` em vez da exceção prevista no código.
-8. **Estimação por MoM não implementada.** A estimação é feita apenas por máxima verossimilhança via IRLS.
-9. **Métricas e painel não implementados** nesta versão dos módulos.
-
 ---
 
 ## Dados
 
-**ENEM 2024, Microdados INEP**
+**ENEM 2019, Microdados INEP**
 
-- **Variável resposta prevista:** `NU_NOTA_MT` (nota de Matemática).
-- Os microdados devem ser obtidos no portal do [INEP](https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados) e colocados em `data/raw/`.
-- O pré-processamento (remoção de ausentes, tratamento de nulos e análise de outliers) é feito fora dos módulos descritos aqui.
+- **Variável resposta prevista:** `NU_NOTA_MT,NU_NOTA_CN,...,` (nota de Matemática, ciências da natureza e as demais notas).
+- Os microdados devem ser obtidos no portal do [INEP](https://www.gov.br/inep/pt-br/acesso-a-informacao/dados-abertos/microdados).
 
 ---
 

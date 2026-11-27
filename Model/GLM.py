@@ -43,20 +43,22 @@ class GLMBase:
     """
 
     def __init__(self, dist: str | None = None, fit_intercept: bool = True, verbose: bool = False, 
-                 max_iter: int = 200, tol: float = 1e-10, num_ensaios: int = 30, random_state: int = 0, L2: bool = False):
+                 max_iter: int = 200, tol: float = 1e-10, num_ensaios: int = 30, L2: bool = False):
         self.fit_intercept = fit_intercept
         self.verbose = verbose
         self.max_iter = max_iter
         self.tol = tol
         self.dist = None if dist == None else dist
         self.ligacao = None
+        self.beta = None
+        self.carleman: bool
         self.num_ensaios = num_ensaios
         self.L2 = L2
-        np.random.seed(random_state)
     def __IdentificaDist(self, y: np.ndarray)->None:
         if not AdhesionTest.CarlemanCriteria(y):
             self.carleman = False
-            print("Condição de carleman não satisfeita, momentos podem não determinar unicamente a distribuição. ")
+            if self.verbose:
+                print("Condição de carleman não satisfeita, momentos podem não determinar unicamente a distribuição. ")
         else:
             self.carleman = True
         if self.dist is None:
@@ -127,11 +129,10 @@ class GLMBase:
             previous = ligacao.Deviance(mu, y)
             nmu = ligacao.Inverse(X @ self.beta)
             current = ligacao.Deviance(nmu, y)
-            if np.abs(previous - current) <= self.tol*(np.abs(previous) + 1.0):
+            if np.abs(previous - current) <= self.tol*(np.abs(previous) + 1e-10):
                 if self.verbose:
                     print(f"Modelo convergiu na iteração {i} com Deviance {current:.4f}")
                 return 
-            previous = current
         if self.verbose:
             print(f"Modelo parou na iteração {i} com Deviance {current:.4f}")
     

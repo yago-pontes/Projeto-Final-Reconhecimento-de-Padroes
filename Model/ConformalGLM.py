@@ -102,8 +102,8 @@ class ConformalGLM(GLMBase):
 
         return X_train, X_cal, X_test, y_train, y_cal, y_test
     
-    def __init__(self, dist: str | None = None, fit_intercept: bool = True, alpha: float = 0.1, verbose: bool = False, max_iter: int = 200, tol: float = 1e-10, num_ensaios: int = 30, random_state: int = 0)->None:
-        super().__init__(dist=dist, fit_intercept=fit_intercept, verbose=verbose, max_iter=max_iter, tol=tol, num_ensaios=num_ensaios, random_state=random_state)
+    def __init__(self, dist: str | None = None, fit_intercept: bool = True, alpha: float = 0.1, verbose: bool = False, max_iter: int = 200, tol: float = 1e-10, num_ensaios: int = 30, L2: bool = False)->None:
+        super().__init__(dist=dist, fit_intercept=fit_intercept, verbose=verbose, max_iter=max_iter, tol=tol, num_ensaios=num_ensaios, L2=L2)
         if alpha >1 or alpha <0:
             raise ValueError("O valor de alfa deve estar em [0,1]! ")
         self.alpha = alpha
@@ -146,10 +146,11 @@ class ConformalGLM(GLMBase):
         if self.dist == "ber":
             return self.__ClaPredict(X)
         y_pred = super().predict(X)
-        inf = y_pred - self.quant_hat
+        q = self.quant_hat * np.sqrt(self.ligacao.Variance(y_pred))
+        inf = y_pred - q
         if self.dist == "poiss" or self.dist == "gamma":
             inf = np.maximum(0, inf)
-        sup = y_pred +self.quant_hat
+        sup = y_pred + q
         return (inf, sup)
 
     def __ClaPredict(self, X: np.ndarray)->tuple:
