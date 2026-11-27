@@ -52,7 +52,7 @@ Os microdados originais do ENEM possuem milhões de linhas, o que tornaria invi�
 
 ### Pasta `Model`
 
-Contém os módulos do modelo. `GLM.py` e `ConformalGLM.py` ficam na raiz da pasta, e os módulos auxiliares ficam em `Utils/`, importados como `from Utils.LinkFunctions import *` e `from Utils.Adhesion import *`.### `Utils/Adhesion.py`
+Contém os módulos do modelo. `GLM.py` e `ConformalGLM.py` ficam na raiz da pasta, e os módulos auxiliares ficam em `Utils/`, importados como `from Utils.LinkFunctions import *` e `from Utils.Adhesion import *`.
 
 - **`AdhesionTest`** (classe abstrata, método `Adhesion(y)`):
   - `CarlemanCriteria(y, k=20)`: verificação **heurística** do critério de Carleman. Calcula termos baseados nos momentos $m_{2i}$ para $i=1,\dots,k$ e checa se as diferenças de segunda ordem são não negativas (tolerância $10^{-4}$). Não é uma verificação formal da condição. Assim como os testes de hipótese nesta seção também são apenas heurísticas para se escolher a função de ligação usada.
