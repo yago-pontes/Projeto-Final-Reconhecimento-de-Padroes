@@ -25,6 +25,8 @@ class ConformalGLM(GLMBase):
 
     "gamma": distribuição gamma
 
+    "gammaLog": distribuição gamma com a ligação Log
+
     Métodos:
     ---
 
