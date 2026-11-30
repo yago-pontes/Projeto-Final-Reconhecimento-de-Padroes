@@ -32,11 +32,14 @@ class ConformalGLM(GLMBase):
 
     train_calibration_test_split(X: np.ndarray, y:np.ndarray, test_size: float = 0.2, calibration_size: float = 0.2, random_state: int | None = None, stratify=None)->tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]  
     Devolve os conjuntos de treino, calibração e teste a partir dos dados originais.
-
+    
     fit(X: np.ndarray, y:np.ndarray)->None
     
-    predict(X: np.ndarray)->np.ndarray
+    predict(X: np.ndarray)->np.ndarray (predição pontual)
 
+    conformal_predict(X: np.ndarray)->np.ndarray (predição conforme)
+    
+    predict_proba(X: np.ndarray)->np.ndarray
     """
     @staticmethod
     def train_calibration_test_split(X, y, test_size: float = 0.2, calibration_size: float = 0.2, random_state: int | None = None, stratify=None):
@@ -105,8 +108,8 @@ class ConformalGLM(GLMBase):
         return X_train, X_cal, X_test, y_train, y_cal, y_test
     
     def __init__(self, dist: str | None = None, fit_intercept: bool = True, alpha: float = 0.1, verbose: bool = False, max_iter: int = 200, 
-                 tol: float = 1e-10, num_ensaios: int = 30, random_state: int = 0, L2: bool = False)->None:
-        super().__init__(dist=dist, fit_intercept=fit_intercept, verbose=verbose, max_iter=max_iter, tol=tol, num_ensaios=num_ensaios, random_state=random_state, L2=L2)
+                 tol: float = 1e-10, num_ensaios: int = 30, L2: bool = False)->None:
+        super().__init__(dist=dist, fit_intercept=fit_intercept, verbose=verbose, max_iter=max_iter, tol=tol, num_ensaios=num_ensaios, L2=L2)
         if alpha >1 or alpha <0:
             raise ValueError("O valor de alfa deve estar em [0,1]! ")
         self.alpha = alpha
