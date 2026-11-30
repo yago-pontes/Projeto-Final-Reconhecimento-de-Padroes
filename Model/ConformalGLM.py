@@ -25,16 +25,21 @@ class ConformalGLM(GLMBase):
 
     "gamma": distribuição gamma
 
+    "gammaLog": distribuição gamma com a ligação Log
+
     Métodos:
     ---
 
     train_calibration_test_split(X: np.ndarray, y:np.ndarray, test_size: float = 0.2, calibration_size: float = 0.2, random_state: int | None = None, stratify=None)->tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]  
     Devolve os conjuntos de treino, calibração e teste a partir dos dados originais.
-
+    
     fit(X: np.ndarray, y:np.ndarray)->None
     
-    predict(X: np.ndarray)->np.ndarray
+    predict(X: np.ndarray)->np.ndarray (predição pontual)
 
+    conformal_predict(X: np.ndarray)->np.ndarray (predição conforme)
+    
+    predict_proba(X: np.ndarray)->np.ndarray
     """
     @staticmethod
     def train_calibration_test_split(X, y, test_size: float = 0.2, calibration_size: float = 0.2, random_state: int | None = None, stratify=None):
@@ -102,8 +107,9 @@ class ConformalGLM(GLMBase):
 
         return X_train, X_cal, X_test, y_train, y_cal, y_test
     
-    def __init__(self, dist: str | None = None, fit_intercept: bool = True, alpha: float = 0.1, verbose: bool = False, max_iter: int = 200, tol: float = 1e-10, num_ensaios: int = 30, random_state: int = 0)->None:
-        super().__init__(dist=dist, fit_intercept=fit_intercept, verbose=verbose, max_iter=max_iter, tol=tol, num_ensaios=num_ensaios, random_state=random_state)
+    def __init__(self, dist: str | None = None, fit_intercept: bool = True, alpha: float = 0.1, verbose: bool = False, max_iter: int = 200, 
+                 tol: float = 1e-10, num_ensaios: int = 30, L2: bool = False)->None:
+        super().__init__(dist=dist, fit_intercept=fit_intercept, verbose=verbose, max_iter=max_iter, tol=tol, num_ensaios=num_ensaios, L2=L2)
         if alpha >1 or alpha <0:
             raise ValueError("O valor de alfa deve estar em [0,1]! ")
         self.alpha = alpha
@@ -123,10 +129,7 @@ class ConformalGLM(GLMBase):
         if self.dist == "ber":
             self.cal_scores = self.__ClaScore(X, y)
         else:
-            if self.dist == "poiss" or self.dist == "gamma":
-                self.cal_scores = self.__RegScore(X, y, True)
-            else:
-                self.cal_scores = self.__RegScore(X, y, False)
+            self.cal_scores = self.__RegScore(X, y)
         
         n = len(self.cal_scores)
         if self.alpha == 1.0:
@@ -146,10 +149,11 @@ class ConformalGLM(GLMBase):
         if self.dist == "ber":
             return self.__ClaPredict(X)
         y_pred = super().predict(X)
-        inf = y_pred - self.quant_hat
-        if self.dist == "poiss" or self.dist == "gamma":
+        q = self.quant_hat * np.sqrt(self.ligacao.Variance(y_pred))
+        inf = y_pred - q
+        if self.dist == "poiss" or self.dist == "gamma" or self.dist == "gammaLog":
             inf = np.maximum(0, inf)
-        sup = y_pred +self.quant_hat
+        sup = y_pred + q
         return (inf, sup)
 
     def __ClaPredict(self, X: np.ndarray)->tuple:
@@ -166,12 +170,9 @@ class ConformalGLM(GLMBase):
             sets.append(tuple(classes))
         return tuple(sets)
     
-    def __RegScore(self, X, y, normalizado: bool)->np.ndarray:
+    def __RegScore(self, X, y)->np.ndarray:
         y_pred = super().predict(X)
-        if normalizado:
-            return np.abs(y_pred - y)/np.sqrt(self.ligacao.Variance(y_pred))
-        else:
-            return np.abs(y_pred - y)
+        return np.abs(y_pred - y)/np.sqrt(self.ligacao.Variance(y_pred))
     
     def __ClaScore(self, X, y)->np.ndarray:
         y_pred = super().predict_proba(X)
