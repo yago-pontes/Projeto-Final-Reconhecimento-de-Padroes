@@ -1,0 +1,14 @@
+# Python >= 3.12 (o código usa `typing.override` e f-strings aninhadas)
+
+# Núcleo do modelo (Model/)
+numpy==2.5.4
+scipy==1.18.1          # mínimo: 1.10 (goodness_of_fit)
+scikit-learn==1.9.1
+
+# Análise de dados e gráficos (DataSet/ e intervalChart.py)
+pandas==3.0.6
+matplotlib==3.11.2
+seaborn==0.13.2
+
+# Observação: os notebooks importam `google.colab` para montar o Google Drive.
+# Fora do Colab, substitua o caminho de leitura do CSV por um caminho local.

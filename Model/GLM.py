@@ -98,7 +98,7 @@ class GLMBase:
         """
         Método de treino. Seleciona a distribuição da resposta automaticamente caso não seja passada no construtor.
         """
-        if not self.dist or self.num_ensaios != 30:
+        if not self.dist:
             self.__IdentificaDist(y)
         if self.fit_intercept:
             X = np.c_[np.ones(X.shape[0]), X]

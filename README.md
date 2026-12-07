@@ -14,7 +14,7 @@ Este projeto implementa um GLM (Modelo Linear Generalizado) com seleção autom�
 O fluxo implementado é:
 
 1. Escolha da distribuição da variável resposta (heurística sobre o suporte e as estatísticas amostrais) ou definição manual.
-2. Teste de aderência da distribuição escolhida.
+2. Teste de aderência da distribuição escolhida, quando a distribuição não é informada.
 3. Escolha da função de ligação canônica correspondente.
 4. Ajuste por IRLS (*Iteratively Reweighted Least Squares*), com deviance como critério de convergência.
 5. Calibração conforme em um conjunto separado e construção dos intervalos ou conjuntos de predição.
@@ -26,7 +26,7 @@ O fluxo implementado é:
 ```
 .
 ├── DataSet/
-│   ├── NewDatasetENEM2019.csv        # Amostra de 10.000 registros dos microdados do ENEM
+│   ├── NewDatasetENEM2019.csv        # Amostra de 100.000 registros dos microdados do ENEM
 │   ├── filtrarMicroDadosENEM.ipynb   # Tratamento, visualização e EDA geral
 │   └── exibirMicroDadosENEM.ipynb    # Testes com o modelo e apresentação dos resultados
 │
@@ -216,8 +216,3 @@ $$\mathbb{P}\big(y_{\text{new}} \in \hat C(x_{\text{new}})\big) \geq 1-\alpha.$$
 | **Mateus Oliveira** | [@Mateus030306](https://github.com/Mateus030306) |
 | **Yago Pontes** | [@yago-pontes](https://github.com/yago-pontes) |
 
----
-
-## Licença
-
-Projeto de caráter acadêmico. Consulte o arquivo [`LICENSE`](LICENSE) para detalhes.

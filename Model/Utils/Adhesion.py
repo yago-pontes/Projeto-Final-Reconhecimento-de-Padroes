@@ -72,7 +72,8 @@ class AdhesionTest(ABC):
             if media != 0 and (0.8 < variancia / media < 1.25):
                 distribuicao = "poiss"
             else:
-                distribuicao = "bin" if variancia < media else "poiss"
+                distribuicao = "norm" if variancia < media else "poiss" #Era para ser binomail, mas por motivos de escopo não iremos cobrir
+                #o caso da distribuição binomial, então considere a normal como aproximação para uma binomial com n suficientemente grande.
 
         elif np.min(y) > 0:
             distribuicao = "gamma" if assimetria > 0.5 else "norm"
